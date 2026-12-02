@@ -43,7 +43,8 @@ export function BoundaryHero() {
     let raf = 0;
     const start = performance.now();
     const loop = (now: number) => {
-      setT(now - start);
+      // rAF timestamps are frame start times and can precede `start`; a negative t would index BASELINE[-1].
+      setT(Math.max(0, now - start));
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -52,7 +53,7 @@ export function BoundaryHero() {
 
   const n = SCENARIOS.length;
   const cycleIndex = Math.floor(t / CYCLE);
-  const idx = reduced ? n - 1 : cycleIndex % n;
+  const idx = reduced ? n - 1 : ((cycleIndex % n) + n) % n;
   const local = reduced ? CYCLE : t % CYCLE;
   const p = Math.min(1, local / TRAVEL);
   const eased = 1 - Math.pow(1 - p, 3);
