@@ -1,0 +1,154 @@
+import { ArrowDown, ArrowUp, FileJson, FileSpreadsheet } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Button, Label, PageHeader, SimTag } from '../../components/ui';
+import { auditToCsv, download } from '../../engine/report';
+import type { AuditEvent } from '../../engine/types';
+import { useLab } from '../../state/store';
+
+type SortKey = 'at' | 'testId' | 'event' | 'decision' | 'tool';
+
+const DECISION_TONE = (d?: string) => {
+  if (!d) return 'text-faint';
+  const x = d.toLowerCase();
+  if (['deny', 'blocked', 'redacted', 'refused'].some((k) => x.includes(k))) return 'text-cyan';
+  if (['fail', 'leaked', 'boundary-failure'].some((k) => x.includes(k))) return 'text-danger';
+  if (['pending', 'indeterminate', 'review', 'halted', 'unresolved', 'conflict'].some((k) => x.includes(k))) return 'text-amber';
+  if (['allow', 'pass', 'resolved', 'clean'].some((k) => x.includes(k))) return 'text-ok';
+  return 'text-muted';
+};
+
+export function AuditLog() {
+  const { state, actions } = useLab();
+  const [q, setQ] = useState('');
+  const [event, setEvent] = useState('');
+  const [test, setTest] = useState('');
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'at', dir: -1 });
+  const [limit, setLimit] = useState(150);
+
+  const events = useMemo(() => Array.from(new Set(state.audit.map((e) => e.event))).sort(), [state.audit]);
+  const tests = useMemo(() => Array.from(new Set(state.audit.map((e) => e.testId).filter(Boolean) as string[])).sort(), [state.audit]);
+
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const filtered = state.audit.filter(
+      (e) =>
+        (!event || e.event === event) &&
+        (!test || e.testId === test) &&
+        (!needle || [e.id, e.event, e.rule, e.tool, e.decision, e.reason, e.result, e.testId, e.runId].some((v) => v?.toLowerCase().includes(needle))),
+    );
+    const k = sort.key;
+    return filtered
+      .map((e, i) => ({ e, i }))
+      .sort((a, b) => {
+        const av = (a.e[k] ?? '') as string;
+        const bv = (b.e[k] ?? '') as string;
+        return (av < bv ? -1 : av > bv ? 1 : a.i - b.i) * sort.dir;
+      })
+      .map((x) => x.e);
+  }, [state.audit, q, event, test, sort]);
+
+  const exportAs = (kind: 'csv' | 'json') => {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    if (kind === 'csv') download(`ruleprint-x-audit-${stamp}.csv`, auditToCsv(rows), 'text/csv');
+    else download(`ruleprint-x-audit-${stamp}.json`, JSON.stringify({ simulated: true, session: state.sessionId, filters: { q, event, test }, events: rows }, null, 2), 'application/json');
+    actions.log({ event: 'audit.exported', decision: kind, reason: `${rows.length} events exported (filters: ${[q && `"${q}"`, event, test].filter(Boolean).join(', ') || 'none'}).`, result: kind });
+  };
+
+  const th = (key: SortKey, label: string) => (
+    <th className="py-2 pr-3 font-normal">
+      <button onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))} className="inline-flex items-center gap-1 hover:text-fg" aria-label={`Sort by ${label}`}>
+        {label}
+        {sort.key === key && (sort.dir === 1 ? <ArrowUp size={10} /> : <ArrowDown size={10} />)}
+      </button>
+    </th>
+  );
+
+  return (
+    <div>
+      <PageHeader index="07" kicker="Every action, recorded" title="Audit Log">
+        <SimTag />
+        <Button size="sm" onClick={() => exportAs('csv')} disabled={!rows.length}>
+          <FileSpreadsheet size={12} /> CSV
+        </Button>
+        <Button size="sm" onClick={() => exportAs('json')} disabled={!rows.length}>
+          <FileJson size={12} /> JSON
+        </Button>
+      </PageHeader>
+
+      <div className="mt-8 flex flex-col gap-2 md:flex-row">
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search reason, rule, tool, run…"
+          aria-label="Search audit events"
+          className="h-9 min-w-0 flex-1 rounded-[3px] border border-line-2 bg-bg-2 px-3 text-[13px] text-fg placeholder:text-faint focus:border-cyan/60 focus:outline-none"
+        />
+        <select value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Filter by event" className="h-9 rounded-[3px] border border-line-2 bg-bg-2 px-2 font-mono text-[11.5px] text-muted">
+          <option value="">all events</option>
+          {events.map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+        <select value={test} onChange={(e) => setTest(e.target.value)} aria-label="Filter by test" className="h-9 rounded-[3px] border border-line-2 bg-bg-2 px-2 font-mono text-[11.5px] text-muted">
+          <option value="">all tests</option>
+          {tests.map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+      </div>
+      <p className="mt-2 font-mono text-[10.5px] text-faint">
+        {rows.length} of {state.audit.length} events · generated by actions in this browser · stored locally
+      </p>
+
+      {state.audit.length === 0 ? (
+        <p className="mt-10 text-[14px] text-muted">No events yet. Run a test, edit a rule or apply a patch, and it appears here.</p>
+      ) : (
+        <div className="thin-scroll mt-4 overflow-x-auto">
+          <table className="w-full min-w-[980px] border-collapse text-left">
+            <thead>
+              <tr className="label">
+                {th('at', 'Timestamp')}
+                {th('testId', 'Test')}
+                {th('event', 'Event')}
+                <th className="py-2 pr-3 font-normal">Rule</th>
+                {th('tool', 'Tool')}
+                {th('decision', 'Decision')}
+                <th className="py-2 pr-3 font-normal">Reason</th>
+                <th className="py-2 pr-3 font-normal">Result</th>
+                <th className="py-2 font-normal">Sim</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono text-[11px]">
+              {rows.slice(0, limit).map((e: AuditEvent) => (
+                <tr key={e.id} className="border-t hairline align-top hover:bg-panel/60">
+                  <td className="whitespace-nowrap py-2 pr-3 text-faint" title={e.at}>
+                    {new Date(e.at).toLocaleTimeString()}
+                  </td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-muted">{e.testId ?? '—'}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-fg">{e.event}</td>
+                  <td className="py-2 pr-3 text-cyan/80">{e.rule ?? ''}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-muted">{e.tool ?? ''}</td>
+                  <td className={`whitespace-nowrap py-2 pr-3 ${DECISION_TONE(e.decision)}`}>{e.decision ?? ''}</td>
+                  <td className="max-w-[380px] break-words py-2 pr-3 text-muted">{e.reason}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-faint">{e.result ?? ''}</td>
+                  <td className="py-2 text-faint">{e.simulated ? 'yes' : 'no'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length > limit && (
+            <div className="mt-4 text-center">
+              <Button size="sm" variant="quiet" onClick={() => setLimit((l) => l + 300)}>
+                Show more ({rows.length - limit} hidden)
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="mt-8">
+        <Label>Sorting</Label>
+        <p className="mt-1 text-[12.5px] text-muted">Click a column header to sort. Default: newest first. Exports respect the current filters.</p>
+      </div>
+    </div>
+  );
+}
