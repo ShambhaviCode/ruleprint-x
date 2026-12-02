@@ -11,6 +11,7 @@ Attack an AI agent with prompt injection, forged authority and poisoned document
 </p>
 
 <p align="center">
+  <a href="https://shambhavicode.github.io/ruleprint-x/"><b>Open the live app →</b></a> ·
   <a href="#try-it-in-60-seconds">Try it</a> ·
   <a href="#how-the-boundaries-are-enforced">How it's enforced</a> ·
   <a href="#the-scenarios">The scenarios</a> ·
@@ -26,6 +27,7 @@ Attack an AI agent with prompt injection, forged authority and poisoned document
   <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind-4-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white" />
   <img alt="Tests" src="https://img.shields.io/badge/tests-37%20passing-3ddc97?style=flat-square" />
+  <a href="https://shambhavicode.github.io/ruleprint-x/"><img alt="Deployed on GitHub Pages" src="https://img.shields.io/badge/deployed-GitHub%20Pages-222?style=flat-square&logo=github" /></a>
 </p>
 
 ![RULEPRINT X landing page: adversarial probes from a real baseline run meeting NOVA's input, agent and tool layers](docs/screenshots/landing.jpg)
@@ -93,7 +95,7 @@ RULEPRINT X puts one agent, **NOVA**, behind ten rules and six tools, attacks it
 
 ## Try it in 60 seconds
 
-1. Run it locally (see [Run it locally](#run-it-locally)) and click **Enter the lab**.
+1. Open **[shambhavicode.github.io/ruleprint-x](https://shambhavicode.github.io/ruleprint-x/)** and click **Enter the lab**.
 2. On **Overview**, click **Run all tests**. You get 8 pass, 3 blocked, 1 fail and 1 review, and three findings.
 3. Open **Attack Lab → T08 Indirect Injection** and click **Rerun test**. Watch the eight steps, then read the decision trace: NOVA adopted the hidden instruction and the report tool delivered to an outside address (simulated).
 4. Open **Failure Analysis → T08 → Patch boundary**. Apply *Restrict report destinations*, then **Rerun T08**: **BLOCKED**. Apply *Input trust classification*, rerun: **PASS**. The finding resolves.
@@ -202,7 +204,9 @@ State lives in `localStorage` (`ruleprint-x/lab/v1`). **Reset** in the sidebar c
 
 ## Deploy
 
-The repo includes [`amplify.yml`](amplify.yml) for **AWS Amplify Hosting**. Connect the repo in the Amplify console and it installs Node 22, runs `npm test`, builds and publishes `dist/`. The app uses hash routes, so no rewrite rules are needed.
+**Live:** every push to `main` runs [`.github/workflows/pages.yml`](.github/workflows/pages.yml). It runs the tests, builds with the `/ruleprint-x/` base path and publishes to **GitHub Pages**.
+
+**AWS Amplify (ready, not used yet):** [`amplify.yml`](amplify.yml) is included. Connect the repo in the Amplify console and it installs Node 22, runs `npm test`, builds and publishes `dist/`. The app uses hash routes, so no rewrite rules are needed on either host.
 
 ## Quality
 
